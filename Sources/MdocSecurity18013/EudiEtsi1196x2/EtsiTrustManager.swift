@@ -166,6 +166,21 @@ extension EtsiTrustManager: CertificateTrustValidator {
         return (result.isTrusted, result.failureReason)
     }
 
+    public func validateCertTrustPathWithoutEndEntityProfile(chain: [Data]) async -> (Bool, String?) {
+        guard let cachedValidator, let verificationContext = getVerificationContext() else {
+            return await validateCertTrustPath(chain: chain)
+        }
+        do {
+            let anchors = try await cachedValidator.trustAnchors(context: verificationContext)
+            let result = BundledAnchorsValidator.validate(chain: chain, anchors: anchors, method: .pkix)
+            if let failReason = result.failureReason { logger.warning("ETSI LoTE anchors not trusted reason: \(failReason)") }
+            return (result.isTrusted, result.failureReason)
+        } catch {
+            logger.error("ETSI LoTE anchors could not be resolved: \(error)")
+            return (false, "Certificate chain validation could not be evaluated")
+        }
+    }
+
     /// Validates the chain against the configured trust source, deferring to the fallback manager
     /// when the primary validation cannot be evaluated (no verification context, no validator
     /// configured for the context, or the validator throws).
